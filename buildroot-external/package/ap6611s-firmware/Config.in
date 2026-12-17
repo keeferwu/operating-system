@@ -1,0 +1,13 @@
+config BR2_PACKAGE_AP6611S_FIRMWARE
+	bool "ap6611s-firmware"
+	help
+	  Firmware files for the AMPAK AP6611S (Synaptics SYN43711)
+	  WiFi 6E / Bluetooth 5.3 combo module used on the Xunlong
+	  Orange Pi 5 Max.
+
+	  WiFi firmware/nvram/clm blobs are installed into
+	  /lib/firmware/ap6275p/ (the directory the vendor bcmdhd
+	  driver probes for syn43711 chips), the Bluetooth firmware
+	  (SYN43711A0.hcd) into /lib/firmware/ and /lib/firmware/brcm/.
+
+	  Source: https://github.com/armbian/firmware
