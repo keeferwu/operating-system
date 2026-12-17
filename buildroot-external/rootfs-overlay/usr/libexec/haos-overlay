@@ -30,7 +30,7 @@ if [ -f /mnt/overlay/etc/systemd/timesyncd.conf ]; then
 fi
 
 if [ ! -L /mnt/overlay/etc/localtime ]; then
-    ln -sf /usr/share/zoneinfo/Etc/UTC /mnt/overlay/etc/localtime
+    ln -sf /usr/share/zoneinfo/Asia/Shanghai /mnt/overlay/etc/localtime
 fi
 
 # Console

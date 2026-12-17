@@ -5,5 +5,9 @@
     },
     "data-root": "/mnt/data/docker",
     "bip": "172.30.232.1/23",
-    "ipv6": true
+    "ipv6": true,
+    "registry-mirrors": [
+        "https://docker.m.daocloud.io",
+        "https://docker.1ms.run"
+    ]
 }
