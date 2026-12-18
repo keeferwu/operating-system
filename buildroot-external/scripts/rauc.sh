@@ -3,8 +3,8 @@ set -e
 
 # Board meta can override the signing material, see
 # https://contributors.home-assistant.io/os/operating-system/board-metadata/
-RAUC_KEY_DEFAULT="/build/key.pem"
-RAUC_CERT_DEFAULT="/build/cert.pem"
+RAUC_KEY_DEFAULT="$(dirname "${BR2_EXTERNAL_HAOS_PATH}")/key.pem"
+RAUC_CERT_DEFAULT="$(dirname "${BR2_EXTERNAL_HAOS_PATH}")/cert.pem"
 RAUC_KEY="${RAUC_KEY:-${RAUC_KEY_DEFAULT}}"
 RAUC_CERT="${RAUC_CERT:-${RAUC_CERT_DEFAULT}}"
 RAUC_KEYRING="${RAUC_KEYRING:-}"

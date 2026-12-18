@@ -4,6 +4,8 @@
 # Build output dirs
 /release
 output*/
+/buildroot-external/hassos-dl/
+/buildroot-external/hassos-cc/
 
 # Certificates
 *.pem
