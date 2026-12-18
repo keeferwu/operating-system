@@ -1,0 +1,92 @@
+# Sync new tags from the upstream repository (home-assistant/operating-system)
+# to this fork. Only tags are synced; branches (which may carry local commits)
+# are never touched.
+name: Sync upstream tags
+
+on:
+  schedule:
+    - cron: "23 4 * * *" # daily at 04:23 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  # Only sync release tags with a version newer than this baseline.
+  # This skips the ~217 historical upstream tags on the first run.
+  # Raise it if you ever want to prune older tags from syncing.
+  VERSION_BASELINE: "18.5"
+
+jobs:
+  sync-tags:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Find new upstream tags
+        id: new_tags
+        run: |
+          upstream_tags=$(git ls-remote --tags https://github.com/home-assistant/operating-system.git \
+            | awk '{print $2}' | sed 's|refs/tags/||' | grep -v '\^{}$' | sort -u)
+          fork_tags=$(git ls-remote --tags "https://github.com/${{ github.repository }}.git" \
+            | awk '{print $2}' | sed 's|refs/tags/||' | grep -v '\^{}$' | sort -u)
+          missing_tags=$(comm -23 <(echo "$upstream_tags") <(echo "$fork_tags"))
+          # Keep only stable release tags (X.Y), skip pre-releases (.rcN/.devN)
+          # and non-version tags; only those newer than baseline
+          new_tags=""
+          while IFS= read -r tag; do
+            [ -z "$tag" ] && continue
+            echo "$tag" | grep -qE '^[0-9]+\.[0-9]+$' || continue
+            oldest=$(printf '%s\n%s\n' "$VERSION_BASELINE" "$tag" | sort -V | head -1)
+            if [ "$oldest" = "$VERSION_BASELINE" ] && [ "$tag" != "$VERSION_BASELINE" ]; then
+              new_tags="$new_tags$tag"$'\n'
+            fi
+          done <<< "$missing_tags"
+          new_tags=$(echo "$new_tags" | sed '/^$/d')
+          if [ -n "$new_tags" ]; then
+            echo "Found new tags:"
+            echo "$new_tags"
+            {
+              echo "tags<<EOF"
+              echo "$new_tags"
+              echo "EOF"
+            } >> "$GITHUB_OUTPUT"
+          else
+            echo "No new tags."
+          fi
+
+      - name: Checkout
+        if: steps.new_tags.outputs.tags
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          filter: blob:none
+
+      - name: Fetch and push new tags
+        if: steps.new_tags.outputs.tags
+        env:
+          # PAT with repo + workflow scopes; GITHUB_TOKEN cannot push refs
+          # whose history touches .github/workflows/ files.
+          SYNC_TOKEN: ${{ secrets.SYNC_TOKEN }}
+        run: |
+          if [ -z "$SYNC_TOKEN" ]; then
+            echo "::error::Secret SYNC_TOKEN is not set. Create a PAT with 'repo' and 'workflow' scopes and add it as a repository secret named SYNC_TOKEN."
+            exit 1
+          fi
+          git remote set-url origin "https://x-access-token:${SYNC_TOKEN}@github.com/${{ github.repository }}.git"
+          git remote add upstream https://github.com/home-assistant/operating-system.git
+          synced=0
+          failed=""
+          while IFS= read -r tag; do
+            [ -z "$tag" ] && continue
+            echo "::group::Syncing tag $tag"
+            if git fetch upstream tag "$tag" --no-tags && git push origin "refs/tags/$tag"; then
+              synced=$((synced + 1))
+            else
+              failed="$failed $tag"
+            fi
+            echo "::endgroup::"
+          done <<< "${{ steps.new_tags.outputs.tags }}"
+          echo "Synced $synced tag(s)."
+          if [ -n "$failed" ]; then
+            echo "::error::Failed to sync tags:$failed"
+            exit 1
+          fi
